@@ -82,7 +82,7 @@ button{font:inherit;cursor:pointer}
 .card h2{font-size:17px;font-weight:700;margin:0 0 6px;display:flex;justify-content:space-between;gap:12px}
 .card h2 span{color:var(--mut);font-weight:500;font-size:14px}
 ul{list-style:none;margin:0;padding:0}
-.tx{display:grid;grid-template-columns:40px minmax(0,1fr) auto 36px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.tx{display:grid;grid-template-columns:40px minmax(0,1fr) auto 36px 36px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .tx:first-child{border-top:0}
 .av{width:40px;height:40px;border-radius:14px;background:var(--soft);display:grid;place-items:center;font-weight:700;font-size:15px;color:var(--ink)}
 .tx .i{font-weight:600;overflow-wrap:anywhere;line-height:1.3}
@@ -90,7 +90,20 @@ ul{list-style:none;margin:0;padding:0}
 .tx .a{font-weight:700;text-align:right}
 .del{width:36px;height:36px;border:0;border-radius:12px;background:none;color:var(--mut);font-size:18px;line-height:1;display:grid;place-items:center}
 .del:hover{background:var(--soft);color:var(--acc)}
-@media(hover:hover){.tx .del{opacity:0}.tx:hover .del,.tx .del:focus-visible{opacity:1}}
+.ed{width:36px;height:36px;border:0;border-radius:12px;background:none;color:var(--mut);display:grid;place-items:center}
+.ed:hover{background:var(--soft);color:var(--ink)}
+[data-open]{cursor:pointer}
+@media(hover:hover){.tx .del,.tx .ed{opacity:0}.tx:hover .del,.tx:hover .ed,.tx .del:focus-visible,.tx .ed:focus-visible{opacity:1}}
+.edit{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:8px;padding:12px;margin:6px 0;background:var(--soft);border-radius:18px;list-style:none}
+.edit input{height:44px;background:var(--card);border-radius:12px;padding:0 12px;font-weight:600}
+.edit input:focus{background:var(--card);outline:2px solid var(--acc);outline-offset:-2px;border-radius:12px}
+.edit .acts{grid-column:1/-1;display:flex;gap:8px;align-items:center}
+.edit .acts button{height:40px;padding:0 16px;border-radius:999px;font-weight:700;font-size:14px;border:0}
+.edit .sv{background:var(--acc);color:#fff}
+.edit .cn{background:var(--card);color:var(--ink)}
+.edit .rm{margin-right:auto;background:none;color:var(--acc);padding:0 8px}
+.edit .rm:hover{text-decoration:underline}
+.edit small{grid-column:1/-1;color:var(--mut);font-size:13px;margin:-2px 2px 0}
 .empty{color:var(--mut);padding:18px 0 14px;font-size:15px}
 
 .day{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;background:none;border:0;color:inherit;text-align:left;padding:12px 0;border-top:1px solid var(--line)}
@@ -101,7 +114,7 @@ ul .day{border-top:1px solid var(--line)}li:first-child>.day{border-top:0}
 .bar i{display:block;height:100%;border-radius:99px;background:var(--ink);transition:width .35s}
 .day.today .bar i,.day:hover .bar i{background:var(--acc)}
 .det{padding:0 0 8px 12px;border-left:2px solid var(--soft);margin:0 0 8px}
-.det .tx{grid-template-columns:minmax(0,1fr) auto;padding:6px 0;border:0;font-size:15px}
+.det .tx{grid-template-columns:minmax(0,1fr) auto 36px;padding:6px 0;border:0;font-size:15px}
 
 .foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:22px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;background:var(--card);padding:5px;border-radius:999px;box-shadow:var(--sh)}
@@ -264,6 +277,11 @@ function supaStore(sb){
       return fromRow(data);
     },
     async remove(id){const {error}=await sb.from('expenses').delete().eq('id',id);if(error)throw error},
+    async update(id,ch){
+      const {data,error}=await sb.from('expenses').update({item:ch.item,amount:ch.amt}).eq('id',id).select('id,spent_on,spent_at,item,amount').single();
+      if(error)throw error;
+      return fromRow(data);
+    },
     async all(){
       let out=[],from=0;
       for(;;){
@@ -276,12 +294,16 @@ function supaStore(sb){
 }
 function localStore(){
   let all={};try{all=JSON.parse(ls.get('exp.months')||'{}')||{}}catch(e){}
+  // Entries get a permanent id once stored ('tmp…' ids mean "not saved yet").
+  const keep=id=>String(id).startsWith('tmp')?'l'+String(id).slice(3):id;
+  for(const m in all)all[m]=all[m].map(e=>({...e,id:keep(e.id)}));
   const persist=()=>ls.set('exp.months',JSON.stringify(all));
   return {
     async loadMonth(m){months[m]=(all[m]||[]).slice().sort((a,b)=>a.ts-b.ts)},
     async loadList(){monthList=Object.keys(all).filter(m=>all[m].length).sort().reverse()},
-    async add(e){const m=monthOf(e.d);(all[m]=all[m]||[]).push(e);persist();return e},
+    async add(e){const m=monthOf(e.d),x={...e,id:keep(e.id)};(all[m]=all[m]||[]).push(x);persist();return x},
     async remove(id){for(const m in all)all[m]=all[m].filter(e=>e.id!==id);persist()},
+    async update(id,ch){let out;for(const m in all)all[m]=all[m].map(e=>e.id===id?(out={...e,item:ch.item,amt:ch.amt}):e);persist();return out},
     async all(){return Object.values(all).flat().sort((a,b)=>a.ts-b.ts)}
   };
 }
@@ -294,7 +316,7 @@ function render(){
   const n=dim(view), last=isNow?+today.slice(8,10):n, mt=sum(vm);
 
   $('title').textContent=isNow?'Expenses':monthName(view);
-  $('sub').textContent=isNow?monthName(view)+' · resets on the 1st':'Past month, read only';
+  $('sub').textContent=isNow?monthName(view)+' · resets on the 1st':'Past month';
   $('mtl').textContent=isNow?'This month':'Month total';
   $('mtot').textContent=money(mt);
   $('avg').innerHTML='Daily avg <b>'+esc(money(mt/Math.max(1,last)))+'</b>';
@@ -308,7 +330,7 @@ function render(){
     $('heroLbl').textContent='Spent today';
     $('tcnt').textContent=te.length+(te.length===1?' item':' items');
     const dn=dayName(today);$('todayDate').textContent=dn.a+', '+dn.b;
-    $('tlist').innerHTML=te.length?te.slice().reverse().map(e=>`<li class="tx"><span class="av">${esc(initial(e.item))}</span><span class="i">${esc(e.item)}<small>${esc(e.t)}</small></span><span class="a num">${esc(money(e.amt))}</span><button class="del" data-del="${esc(e.id)}" aria-label="Delete ${esc(e.item)}">×</button></li>`).join(''):'<li class="empty">No spending yet today. Add your first one above.</li>';
+    $('tlist').innerHTML=te.length?te.slice().reverse().map(e=>editing===e.id?editRow(e):`<li class="tx"><span class="av">${esc(initial(e.item))}</span><span class="i" data-open="${esc(e.id)}">${esc(e.item)}<small>${esc(e.t)}</small></span><span class="a num" data-open="${esc(e.id)}">${esc(money(e.amt))}</span>${edBtn(e)}<button class="del" data-del="${esc(e.id)}" aria-label="Delete ${esc(e.item)}">×</button></li>`).join(''):'<li class="empty">No spending yet today. Add your first one above.</li>';
   } else {
     const top=Object.keys(byDay).sort((a,b)=>sum(byDay[b])-sum(byDay[a]))[0];
     $('heroLbl').textContent=top?'Biggest day · '+dayName(top).b:'Biggest day';
@@ -326,7 +348,7 @@ function render(){
   $('dcount').textContent=keys.length?keys.length+(keys.length===1?' day':' days'):'';
   $('days').innerHTML=keys.length?keys.map(k=>{
     const t=sum(byDay[k]),dn=dayName(k),items=byDay[k].slice().sort((a,b)=>a.ts-b.ts);
-    const det=open===k?`<ul class="det">${items.map(e=>`<li class="tx"><span class="i">${esc(e.item)}<small>${esc(e.t)}</small></span><span class="a num">${esc(money(e.amt))}</span></li>`).join('')}</ul>`:'';
+    const det=open===k?`<ul class="det">${items.map(e=>editing===e.id?editRow(e):`<li class="tx"><span class="i" data-open="${esc(e.id)}">${esc(e.item)}<small>${esc(e.t)}</small></span><span class="a num" data-open="${esc(e.id)}">${esc(money(e.amt))}</span>${edBtn(e)}</li>`).join('')}</ul>`:'';
     return `<li><button class="day${k===today?' today':''}" data-day="${esc(k)}" aria-expanded="${open===k}"><span><b>${k===today?'Today':esc(dn.a+', '+dn.b)}</b><small>${items.length} item${items.length===1?'':'s'}</small></span><span class="a num">${esc(money(t))}</span><span class="bar"><i style="width:${(t/max*100).toFixed(1)}%"></i></span></button>${det}</li>`;
   }).join(''):'<li class="empty">Nothing recorded this month yet.</li>';
 
@@ -370,15 +392,60 @@ function toast(msg,undo){
   $('undo').onclick=()=>{undo();h.innerHTML=''};
   clearTimeout(toast.t);toast.t=setTimeout(()=>{h.innerHTML=''},6000);
 }
-$('tlist').addEventListener('click',async ev=>{
-  const b=ev.target.closest('[data-del]');if(!b)return;
-  const m=monthOf(today),gone=entriesOf(m).find(e=>e.id===b.dataset.del);
-  if(!gone||String(gone.id).startsWith('tmp'))return;
-  months[m]=entriesOf(m).filter(e=>e.id!==gone.id);render();
+// ─── Edit and delete ──────────────────────────────────────────────
+let editing=null;
+const findEntry=id=>{for(const m in months){const e=months[m].find(x=>String(x.id)===String(id));if(e)return {m,e}}return null};
+const pencil='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+const edBtn=e=>`<button class="ed" data-edit="${esc(e.id)}" aria-label="Edit ${esc(e.item)}">${pencil}</button>`;
+function editRow(e){
+  const dn=dayName(e.d);
+  return `<li class="edit" data-row="${esc(e.id)}">
+    <input data-f="item" value="${esc(e.item)}" maxlength="80" aria-label="What it was for">
+    <input data-f="amt" value="${esc(String(e.amt))}" inputmode="decimal" aria-label="Amount">
+    <small>${esc(dn.a+', '+dn.b+' · '+e.t)}</small>
+    <div class="acts"><button type="button" class="rm" data-remove="${esc(e.id)}">Delete</button><button type="button" class="cn" data-cancel>Cancel</button><button type="button" class="sv" data-save="${esc(e.id)}">Save</button></div>
+  </li>`;
+}
+function startEdit(id){
+  if(String(id).startsWith('tmp'))return;
+  editing=id;render();
+  const a=document.querySelector(`[data-row="${CSS.escape(id)}"] [data-f="amt"]`);if(a){a.focus();a.select()}
+}
+function stopEdit(){const id=editing;editing=null;render();const b=document.querySelector(`[data-edit="${CSS.escape(String(id))}"]`);if(b)b.focus()}
+async function saveEdit(id){
+  const row=document.querySelector(`[data-row="${CSS.escape(id)}"]`),f=findEntry(id);if(!row||!f)return;
+  const item=row.querySelector('[data-f="item"]').value.trim();
+  const amt=parseFloat(row.querySelector('[data-f="amt"]').value.replace(/[^\d.,-]/g,'').replace(',','.'));
+  if(!item){fail('Add what it was for.');row.querySelector('[data-f="item"]').focus();return}
+  if(!isFinite(amt)||amt<=0){fail('Enter an amount above zero.');row.querySelector('[data-f="amt"]').focus();return}
+  fail('');
+  const before=f.e,after={...before,item:item.slice(0,80),amt:Math.round(amt*100)/100};
+  const swap=x=>{months[f.m]=entriesOf(f.m).map(e=>e.id===before.id?x:e)};
+  swap(after);editing=null;render();
+  try{const saved=await store.update(before.id,after);if(saved)swap(saved);render()}
+  catch(err){swap(before);render();fail('Could not save the change. Check your connection and try again.')}
+}
+async function removeEntry(id){
+  const f=findEntry(id);if(!f||String(id).startsWith('tmp'))return;
+  const {m,e:gone}=f;
+  editing=null;months[m]=entriesOf(m).filter(e=>e.id!==gone.id);render();
   try{await store.remove(gone.id)}catch(err){months[m]=entriesOf(m).concat(gone);render();fail('Could not delete. Try again.');return}
   toast('Deleted “'+gone.item+'”',async()=>{
     try{const back=await store.add(gone);months[m]=entriesOf(m).concat(back);render()}catch(e){fail('Could not restore it.')}
   });
+}
+$('app').addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-edit],[data-open],[data-save],[data-cancel],[data-remove],[data-del]');if(!t)return;
+  if(t.dataset.del)removeEntry(t.dataset.del);
+  else if(t.dataset.remove)removeEntry(t.dataset.remove);
+  else if(t.dataset.save)saveEdit(t.dataset.save);
+  else if('cancel' in t.dataset)stopEdit();
+  else startEdit(t.dataset.edit||t.dataset.open);
+});
+$('app').addEventListener('keydown',ev=>{
+  const row=ev.target.closest('.edit');if(!row)return;
+  if(ev.key==='Enter'){ev.preventDefault();saveEdit(row.dataset.row)}
+  else if(ev.key==='Escape'){ev.preventDefault();stopEdit()}
 });
 $('days').addEventListener('click',ev=>{const r=ev.target.closest('.day');if(!r)return;open=open===r.dataset.day?null:r.dataset.day;render()});
 $('months').addEventListener('click',async ev=>{
