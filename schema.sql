@@ -13,6 +13,11 @@ create table if not exists public.expenses (
 
 create index if not exists expenses_user_day_idx on public.expenses (user_id, spent_on);
 
+-- Newer Supabase projects don't give the API roles access to tables made in SQL,
+-- so grant it to signed-in users here. RLS below still limits them to their own rows.
+revoke all on public.expenses from anon;
+grant select, insert, update, delete on public.expenses to authenticated;
+
 -- Row Level Security: every user sees and changes only their own rows.
 alter table public.expenses enable row level security;
 
