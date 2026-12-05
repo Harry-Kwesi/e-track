@@ -37,6 +37,17 @@ In Supabase go to **Authentication → URL Configuration**:
 
 Then open the site, enter your email and click the link in the email.
 
+## 5. Networks that block supabase.co
+Some internet providers block `*.supabase.co`, which shows up as "Could not send: Failed to fetch". To work around it, the deployed page talks to Supabase through its own address: `vercel.json` forwards `/supabase/*` to the project, and `index.html` uses `location.origin + '/supabase'` everywhere except on localhost.
+
+The sign-in email must also point at your site rather than supabase.co. In Supabase go to **Authentication → Emails** and, in both the **Magic Link** and **Confirm signup** templates, replace the link with:
+
+```html
+<a href="{{ .SiteURL }}?token_hash={{ .TokenHash }}&type=email">Sign in</a>
+```
+
+The page reads `token_hash` from the address and finishes sign-in itself. If you move the project, update the address in `vercel.json` as well as in `index.html`.
+
 ## Notes
 - **Email sending:** Supabase's built-in email sender is rate-limited and meant for testing. It's fine for one person signing in occasionally. For heavier use, add your own SMTP under Authentication → SMTP settings.
 - **Signing up:** by default anyone with your URL can create an account. They only ever see their own data, but if you want it to be just you, turn off **Allow new users to sign up** (Authentication → Sign In / Providers) after you've signed in once.
