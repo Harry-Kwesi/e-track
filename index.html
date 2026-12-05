@@ -178,12 +178,12 @@ ul .day{border-top:1px solid var(--line)}li:first-child>.day{border-top:0}
 
   <section class="hero" aria-label="Summary">
     <div>
-      <div class="lbl" id="heroLbl">Spent today</div>
+      <div class="lbl" id="heroLbl">This month</div>
       <span class="num today-n" id="ttot">0</span>
       <div class="pills"><span class="pill" id="tcnt">0 items</span><span class="pill" id="avg">Daily avg <b>0</b></span></div>
     </div>
     <div class="side">
-      <div><div class="lbl" id="mtl">This month</div><div class="num mtot" id="mtot">0</div></div>
+      <div><div class="lbl" id="mtl">Spent today</div><div class="num mtot" id="mtot">0</div></div>
       <div><div class="chart" id="chart" aria-hidden="true"></div><div class="axis"><span id="ax1">1</span><span id="ax2">31</span></div></div>
     </div>
   </section>
@@ -317,25 +317,25 @@ function render(){
 
   $('title').textContent=isNow?'Expenses':monthName(view);
   $('sub').textContent=isNow?monthName(view)+' · resets on the 1st':'Past month';
-  $('mtl').textContent=isNow?'This month':'Month total';
-  $('mtot').textContent=money(mt);
+  // Left of the hero: the month total, big. Right: today (or, for a past month, its biggest day).
+  $('heroLbl').textContent=isNow?'This month':'Month total';
+  const el=$('ttot'),txt=money(mt);
+  if(el.textContent!==txt){el.textContent=txt;if(isNow){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}}
+  $('tcnt').textContent=vm.length+(vm.length===1?' item':' items');
   $('avg').innerHTML='Daily avg <b>'+esc(money(mt/Math.max(1,last)))+'</b>';
   $('f').hidden=!isNow;$('err').hidden=!isNow;$('todayCard').hidden=!isNow;
   dLabel();if(!$('cal').hidden)renderCal();
 
   if(isNow){
     const te=(byDay[today]||[]).slice().sort((a,b)=>a.ts-b.ts);
-    const el=$('ttot'),txt=money(sum(te));
-    if(el.textContent!==txt){el.textContent=txt;el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}
-    $('heroLbl').textContent='Spent today';
-    $('tcnt').textContent=te.length+(te.length===1?' item':' items');
+    $('mtl').textContent='Spent today'+(te.length?' · '+te.length+(te.length===1?' item':' items'):'');
+    $('mtot').textContent=money(sum(te));
     const dn=dayName(today);$('todayDate').textContent=dn.a+', '+dn.b;
     $('tlist').innerHTML=te.length?te.slice().reverse().map(e=>editing===e.id?editRow(e):`<li class="tx"><span class="av">${esc(initial(e.item))}</span><span class="i" data-open="${esc(e.id)}">${esc(e.item)}<small>${esc(e.t)}</small></span><span class="a num" data-open="${esc(e.id)}">${esc(money(e.amt))}</span>${edBtn(e)}<button class="del" data-del="${esc(e.id)}" aria-label="Delete ${esc(e.item)}">×</button></li>`).join(''):'<li class="empty">No spending yet today. Add your first one above.</li>';
   } else {
     const top=Object.keys(byDay).sort((a,b)=>sum(byDay[b])-sum(byDay[a]))[0];
-    $('heroLbl').textContent=top?'Biggest day · '+dayName(top).b:'Biggest day';
-    $('ttot').textContent=money(top?sum(byDay[top]):0);
-    $('tcnt').textContent=vm.length+(vm.length===1?' item':' items');
+    $('mtl').textContent=top?'Biggest day · '+dayName(top).b:'Biggest day';
+    $('mtot').textContent=money(top?sum(byDay[top]):0);
   }
 
   const tot=[];for(let d=1;d<=n;d++){const k=view+'-'+pad(d);tot.push(byDay[k]?sum(byDay[k]):0)}
