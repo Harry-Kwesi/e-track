@@ -40,14 +40,37 @@ select{font:inherit;font-size:15px;color:var(--ink);background:var(--card);borde
 .chart i.on{background:#e9ebee}.chart i.now{background:var(--acc)}.chart i.fut{background:rgba(255,255,255,.05)}
 .axis{display:flex;justify-content:space-between;font-size:12px;color:#7d838e;margin-top:6px}
 
-form{margin:18px 0 0;background:var(--card);border-radius:999px;padding:6px;display:grid;grid-template-columns:minmax(0,1fr) 8.5em 10.5em auto;gap:6px;box-shadow:var(--sh)}
+form{margin:18px 0 0;background:var(--card);border-radius:999px;padding:6px;display:grid;grid-template-columns:minmax(0,1fr) 8.5em 10em auto;gap:6px;box-shadow:var(--sh)}
 input{font:inherit;font-size:16px;color:var(--ink);background:transparent;border:0;height:48px;padding:0 16px;border-radius:999px}
 input:focus{background:var(--soft);outline:none}
 input::placeholder{color:var(--mut)}
 #amt{border-left:1px solid var(--line);border-radius:0 999px 999px 0}
 #amt:focus{border-radius:999px}
-#date{border-left:1px solid var(--line);border-radius:0;padding:0 12px;min-width:0}
-#date:focus{border-radius:999px}
+.dpk{position:relative;border-left:1px solid var(--line);padding-left:6px}
+.dbtn{width:100%;height:48px;display:flex;align-items:center;gap:8px;padding:0 14px;border:0;border-radius:999px;background:none;color:var(--ink);font-weight:600;font-size:15px;white-space:nowrap;transition:background .15s}
+.dbtn:hover,.dbtn[aria-expanded=true]{background:var(--soft)}
+.dbtn:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.dbtn svg{flex:none;color:var(--mut)}
+.dbtn.past{color:var(--acc)}.dbtn.past svg{color:var(--acc)}
+.dbtn span{overflow:hidden;text-overflow:ellipsis}
+.cal{position:absolute;z-index:30;top:calc(100% + 14px);right:-6px;width:304px;background:var(--card);color:var(--ink);border-radius:24px;padding:18px 16px 16px;box-shadow:0 24px 60px -16px rgba(17,19,24,.28),0 0 0 1px var(--line);transform-origin:top right}
+@media(prefers-reduced-motion:no-preference){.cal{animation:calIn .16s ease-out}@keyframes calIn{from{opacity:0;transform:translateY(-6px) scale(.98)}}}
+.calh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 4px 14px}
+.calh b{font-size:17px;font-weight:800;letter-spacing:-.01em}
+.calh small{font-size:13px;color:var(--mut)}
+.quick{display:flex;gap:6px;margin:0 2px 14px}
+.quick button{height:34px;padding:0 14px;border:0;border-radius:999px;background:var(--soft);color:var(--ink);font-weight:600;font-size:13px}
+.quick button:hover{filter:brightness(.97)}
+.quick button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.dow,.cdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.dow span{font-size:12px;font-weight:600;color:var(--mut);padding-bottom:6px}
+.cdays button{aspect-ratio:1;border:0;border-radius:14px;background:none;color:var(--ink);font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;position:relative;transition:background .12s}
+.cdays button:hover:not(:disabled){background:var(--soft)}
+.cdays button:disabled{color:var(--mut);opacity:.35;cursor:default}
+.cdays button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.cdays button.now::after{content:"";position:absolute;left:50%;bottom:6px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--acc)}
+.cdays button[aria-selected=true]{background:var(--acc);color:#fff;box-shadow:0 6px 14px -6px rgba(255,91,58,.7)}
+.cdays button[aria-selected=true].now::after{background:#fff}
 button{font:inherit;cursor:pointer}
 .add{height:48px;padding:0 22px;border:0;border-radius:999px;background:var(--acc);color:#fff;font-weight:700;font-size:16px;transition:transform .15s,filter .15s}
 .add:hover{filter:brightness(1.06)}.add:active{transform:scale(.97)}
@@ -92,7 +115,7 @@ ul .day{border-top:1px solid var(--line)}li:first-child>.day{border-top:0}
 .toast button{border:0;background:var(--acc);color:#fff;border-radius:999px;height:38px;padding:0 16px;font-weight:700}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr);border-radius:24px}
- form{border-radius:24px;grid-template-columns:minmax(0,1fr) 7.5em}#date{border-left:0}
+ form{border-radius:24px;grid-template-columns:minmax(0,1fr) 7.5em}.dpk{border-left:0;padding-left:0}.cal{left:0;right:auto;transform-origin:top left;width:min(304px,calc(100vw - 40px))}
  .chart{height:72px;gap:2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(prefers-reduced-motion:no-preference){.today-n.bump{animation:bump .35s ease}@keyframes bump{40%{transform:translateY(-3px);color:#ffd6cc}}}
@@ -155,7 +178,15 @@ ul .day{border-top:1px solid var(--line)}li:first-child>.day{border-top:0}
   <form id="f" autocomplete="off">
     <input id="item" placeholder="What did you spend on?" aria-label="What did you spend on?" maxlength="80">
     <input id="amt" placeholder="Amount" aria-label="Amount" inputmode="decimal">
-    <input id="date" type="date" aria-label="Date spent" title="Date spent (this month)">
+    <div class="dpk">
+      <button type="button" class="dbtn" id="date" aria-haspopup="dialog" aria-expanded="false" aria-controls="cal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="4"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg><span id="dlabel">Today</span></button>
+      <div class="cal" id="cal" role="dialog" aria-label="Choose the day you spent it" hidden>
+        <div class="calh"><b id="calTitle"></b><small>Up to today</small></div>
+        <div class="quick"><button type="button" data-q="0">Today</button><button type="button" data-q="1" id="qYest">Yesterday</button></div>
+        <div class="dow" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+        <div class="cdays" id="cdays"></div>
+      </div>
+    </div>
     <button class="add" type="submit">Add</button>
   </form>
   <div class="err" id="err" role="status"></div>
@@ -268,8 +299,7 @@ function render(){
   $('mtot').textContent=money(mt);
   $('avg').innerHTML='Daily avg <b>'+esc(money(mt/Math.max(1,last)))+'</b>';
   $('f').hidden=!isNow;$('err').hidden=!isNow;$('todayCard').hidden=!isNow;
-  const dp=$('date');dp.min=monthOf(today)+'-01';dp.max=today;
-  if(!dp.value||dp.value<dp.min||dp.value>dp.max)dp.value=today;
+  dLabel();if(!$('cal').hidden)renderCal();
 
   if(isNow){
     const te=(byDay[today]||[]).slice().sort((a,b)=>a.ts-b.ts);
@@ -319,8 +349,7 @@ $('f').addEventListener('submit',async ev=>{
   if(!item){fail('Add what it was for.');$('item').focus();return}
   if(!isFinite(amt)||amt<=0){fail('Enter an amount above zero.');$('amt').focus();return}
   const now=new Date();today=dayKey(now);
-  const d=$('date').value||today;
-  if(d>today||monthOf(d)!==monthOf(today)){fail('Pick a day from the 1st of this month up to today.');$('date').focus();return}
+  const d=pickDay();
   fail('');
   const m=monthOf(d);view=m;
   // Past days keep the current clock time on that date, so they sort sensibly within the day.
@@ -360,6 +389,46 @@ $('months').addEventListener('click',async ev=>{
 $('cur').addEventListener('change',()=>{cur=$('cur').value;ls.set('exp.cur',cur);setFmt();render()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
 setInterval(()=>{const k=dayKey(new Date());if(k!==today){const wasNow=view===monthOf(today);today=k;if(wasNow)view=monthOf(today);refresh();render()}},30000);
+
+// Date picker: any day from the 1st of this month up to today
+let pick=null;
+const pickDay=()=>pick&&monthOf(pick)===monthOf(today)&&pick<=today?pick:today;
+const yesterday=()=>{const x=new Date(+today.slice(0,4),+today.slice(5,7)-1,+today.slice(8,10)-1);return dayKey(x)};
+function dLabel(){
+  const d=pickDay(),dn=dayName(d),y=yesterday();
+  $('dlabel').textContent=d===today?'Today':d===y?'Yesterday':dn.a+', '+dn.b;
+  $('date').classList.toggle('past',d!==today);
+  $('date').setAttribute('aria-label','Date spent: '+(d===today?'today':dn.a+' '+dn.b)+'. Change date');
+}
+function renderCal(){
+  const m=monthOf(today),d=pickDay(),y=yesterday(),last=+today.slice(8,10);
+  $('calTitle').textContent=monthName(m);
+  $('qYest').hidden=monthOf(y)!==m;
+  for(const b of document.querySelectorAll('.quick button'))b.setAttribute('aria-pressed',(b.dataset.q==='0'?today:y)===d);
+  const lead=(mDate(m).getDay()+6)%7;let h='<span></span>'.repeat(lead);
+  for(let i=1;i<=dim(m);i++){
+    const k=m+'-'+pad(i),dn=dayName(k);
+    h+=`<button type="button" data-k="${k}" aria-selected="${k===d}" aria-label="${esc(dn.a+' '+dn.b+(k===today?', today':''))}" class="${k===today?'now':''}" tabindex="${k===d?0:-1}"${i>last?' disabled':''}>${i}</button>`;
+  }
+  $('cdays').innerHTML=h;
+}
+function openCal(){renderCal();$('cal').hidden=false;$('date').setAttribute('aria-expanded','true');$('cdays').querySelector('[tabindex="0"]').focus()}
+function closeCal(back){if($('cal').hidden)return;$('cal').hidden=true;$('date').setAttribute('aria-expanded','false');if(back)$('date').focus()}
+function choose(k){pick=k;dLabel();closeCal(false);$('item').focus()}
+$('date').addEventListener('click',()=>$('cal').hidden?openCal():closeCal(true));
+$('cal').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.k)choose(b.dataset.k);else if(b.dataset.q)choose(b.dataset.q==='0'?today:yesterday());
+});
+$('cdays').addEventListener('keydown',ev=>{
+  const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[ev.key];if(!step)return;
+  ev.preventDefault();
+  const all=[...$('cdays').querySelectorAll('button:not(:disabled)')],i=all.indexOf(document.activeElement);
+  const n=all[Math.min(all.length-1,Math.max(0,(i<0?0:i)+step))];
+  all.forEach(b=>b.tabIndex=-1);n.tabIndex=0;n.focus();
+});
+$('cal').addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();closeCal(true)}});
+document.addEventListener('pointerdown',ev=>{if(!ev.target.closest('.dpk'))closeCal(false)});
 
 // CSV export
 $('csv').addEventListener('click',async()=>{
