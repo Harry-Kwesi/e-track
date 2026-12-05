@@ -40,12 +40,14 @@ select{font:inherit;font-size:15px;color:var(--ink);background:var(--card);borde
 .chart i.on{background:#e9ebee}.chart i.now{background:var(--acc)}.chart i.fut{background:rgba(255,255,255,.05)}
 .axis{display:flex;justify-content:space-between;font-size:12px;color:#7d838e;margin-top:6px}
 
-form{margin:18px 0 0;background:var(--card);border-radius:999px;padding:6px;display:grid;grid-template-columns:minmax(0,1fr) 8.5em auto;gap:6px;box-shadow:var(--sh)}
+form{margin:18px 0 0;background:var(--card);border-radius:999px;padding:6px;display:grid;grid-template-columns:minmax(0,1fr) 8.5em 10.5em auto;gap:6px;box-shadow:var(--sh)}
 input{font:inherit;font-size:16px;color:var(--ink);background:transparent;border:0;height:48px;padding:0 16px;border-radius:999px}
 input:focus{background:var(--soft);outline:none}
 input::placeholder{color:var(--mut)}
 #amt{border-left:1px solid var(--line);border-radius:0 999px 999px 0}
 #amt:focus{border-radius:999px}
+#date{border-left:1px solid var(--line);border-radius:0;padding:0 12px;min-width:0}
+#date:focus{border-radius:999px}
 button{font:inherit;cursor:pointer}
 .add{height:48px;padding:0 22px;border:0;border-radius:999px;background:var(--acc);color:#fff;font-weight:700;font-size:16px;transition:transform .15s,filter .15s}
 .add:hover{filter:brightness(1.06)}.add:active{transform:scale(.97)}
@@ -85,16 +87,12 @@ ul .day{border-top:1px solid var(--line)}li:first-child>.day{border-top:0}
 .note{color:var(--mut);font-size:13px;margin:0}
 .note::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mut);margin-right:8px;vertical-align:1px}
 .note.ok::before{background:#22c55e}
-.demo{border:1px dashed var(--mut);background:none;color:var(--ink);height:44px;padding:0 16px;border-radius:999px;font-weight:600;font-size:14px}
-.demo[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
-.banner{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;background:light-dark(#fff1ed,#2a1712);color:light-dark(#9a2c12,#ffb6a3);border-radius:16px;padding:10px 10px 10px 16px;margin-bottom:14px;font-size:14px}
-.banner button{border:0;background:var(--acc);color:#fff;border-radius:999px;height:38px;padding:0 14px;font-weight:700}
 
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--hero);color:#fff;border-radius:999px;padding:6px 6px 6px 18px;display:flex;gap:12px;align-items:center;box-shadow:0 12px 30px rgba(0,0,0,.3);max-width:calc(100vw - 28px);font-size:15px}
 .toast button{border:0;background:var(--acc);color:#fff;border-radius:999px;height:38px;padding:0 16px;font-weight:700}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr);border-radius:24px}
- form{border-radius:24px;grid-template-columns:minmax(0,1fr) 7.5em}form .add{grid-column:1/-1}#amt{border-left:1px solid var(--line)}
+ form{border-radius:24px;grid-template-columns:minmax(0,1fr) 7.5em}#date{border-left:0}
  .chart{height:72px;gap:2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(prefers-reduced-motion:no-preference){.today-n.bump{animation:bump .35s ease}@keyframes bump{40%{transform:translateY(-3px);color:#ffd6cc}}}
@@ -132,7 +130,6 @@ ul .day{border-top:1px solid var(--line)}li:first-child>.day{border-top:0}
 </section>
 
 <main class="app" id="app" hidden>
-  <div class="banner" id="banner" hidden><span><b>Sample data.</b> This is made-up spending to show how earlier days and months look. Nothing here is saved.</span><button id="exitDemo">Back to my data</button></div>
   <div class="top">
     <div><h1 id="title">Expenses</h1><p id="sub">Your spending this month</p></div>
     <div class="acct">
@@ -158,6 +155,7 @@ ul .day{border-top:1px solid var(--line)}li:first-child>.day{border-top:0}
   <form id="f" autocomplete="off">
     <input id="item" placeholder="What did you spend on?" aria-label="What did you spend on?" maxlength="80">
     <input id="amt" placeholder="Amount" aria-label="Amount" inputmode="decimal">
+    <input id="date" type="date" aria-label="Date spent" title="Date spent (this month)">
     <button class="add" type="submit">Add</button>
   </form>
   <div class="err" id="err" role="status"></div>
@@ -170,7 +168,6 @@ ul .day{border-top:1px solid var(--line)}li:first-child>.day{border-top:0}
   <div class="foot">
     <div class="tabs" id="months"></div>
     <div class="tools">
-      <button class="demo" id="demo" aria-pressed="false">Show sample data</button>
       <button class="ghostbtn" id="csv">Download CSV</button>
       <p class="note" id="status">Loading…</p>
     </div>
@@ -207,7 +204,6 @@ const money=n=>fmt.format(Math.round(n*100)/100);
 let today=dayKey(new Date()), view=monthOf(today), open=null;
 let months={};          // 'YYYY-MM' -> [{id,d,t,ts,item,amt}] (loaded months)
 let monthList=[];       // months that have entries
-let demo=false, realMonths={}, realList=[];
 let store=null;
 const entriesOf=m=>months[m]||[];
 const sum=a=>a.reduce((s,e)=>s+(+e.amt||0),0);
@@ -272,6 +268,8 @@ function render(){
   $('mtot').textContent=money(mt);
   $('avg').innerHTML='Daily avg <b>'+esc(money(mt/Math.max(1,last)))+'</b>';
   $('f').hidden=!isNow;$('err').hidden=!isNow;$('todayCard').hidden=!isNow;
+  const dp=$('date');dp.min=monthOf(today)+'-01';dp.max=today;
+  if(!dp.value||dp.value<dp.min||dp.value>dp.max)dp.value=today;
 
   if(isNow){
     const te=(byDay[today]||[]).slice().sort((a,b)=>a.ts-b.ts);
@@ -309,7 +307,7 @@ function render(){
 }
 
 async function refresh(){
-  if(!store||demo)return;
+  if(!store)return;
   try{await Promise.all([store.loadMonth(view),store.loadList()]);render()}catch(e){status('Could not load: '+(e.message||'network error'))}
 }
 
@@ -320,13 +318,18 @@ $('f').addEventListener('submit',async ev=>{
   const amt=parseFloat($('amt').value.replace(/[^\d.,-]/g,'').replace(',','.'));
   if(!item){fail('Add what it was for.');$('item').focus();return}
   if(!isFinite(amt)||amt<=0){fail('Enter an amount above zero.');$('amt').focus();return}
+  const now=new Date();today=dayKey(now);
+  const d=$('date').value||today;
+  if(d>today||monthOf(d)!==monthOf(today)){fail('Pick a day from the 1st of this month up to today.');$('date').focus();return}
   fail('');
-  const now=new Date();today=dayKey(now);const m=monthOf(today);view=m;
-  const e={id:'tmp'+now.getTime().toString(36)+Math.random().toString(36).slice(2,6),d:today,t:pad(now.getHours())+':'+pad(now.getMinutes()),ts:now.getTime(),item:item.slice(0,80),amt:Math.round(amt*100)/100};
+  const m=monthOf(d);view=m;
+  // Past days keep the current clock time on that date, so they sort sensibly within the day.
+  const at=new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10),now.getHours(),now.getMinutes(),now.getSeconds());
+  const e={id:'tmp'+now.getTime().toString(36)+Math.random().toString(36).slice(2,6),d,t:pad(at.getHours())+':'+pad(at.getMinutes()),ts:at.getTime(),item:item.slice(0,80),amt:Math.round(amt*100)/100};
+  if(d!==today)open=d;
   months[m]=entriesOf(m).concat(e);
   if(!monthList.includes(m))monthList.push(m);
   render();$('item').value='';$('amt').value='';$('item').focus();
-  if(demo)return;
   try{const saved=await store.add(e);months[m]=entriesOf(m).map(x=>x.id===e.id?saved:x);render()}
   catch(err){months[m]=entriesOf(m).filter(x=>x.id!==e.id);render();fail('Could not save “'+e.item+'”. Check your connection and try again.')}
 });
@@ -343,16 +346,15 @@ $('tlist').addEventListener('click',async ev=>{
   const m=monthOf(today),gone=entriesOf(m).find(e=>e.id===b.dataset.del);
   if(!gone||String(gone.id).startsWith('tmp'))return;
   months[m]=entriesOf(m).filter(e=>e.id!==gone.id);render();
-  if(!demo){try{await store.remove(gone.id)}catch(err){months[m]=entriesOf(m).concat(gone);render();fail('Could not delete. Try again.');return}}
+  try{await store.remove(gone.id)}catch(err){months[m]=entriesOf(m).concat(gone);render();fail('Could not delete. Try again.');return}
   toast('Deleted “'+gone.item+'”',async()=>{
-    if(demo){months[m]=entriesOf(m).concat(gone);render();return}
     try{const back=await store.add(gone);months[m]=entriesOf(m).concat(back);render()}catch(e){fail('Could not restore it.')}
   });
 });
 $('days').addEventListener('click',ev=>{const r=ev.target.closest('.day');if(!r)return;open=open===r.dataset.day?null:r.dataset.day;render()});
 $('months').addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-m]');if(!b)return;view=b.dataset.m;open=null;
-  if(!demo&&!months[view]){try{await store.loadMonth(view)}catch(e){fail('Could not load that month.')}}
+  if(!months[view]){try{await store.loadMonth(view)}catch(e){fail('Could not load that month.')}}
   render();
 });
 $('cur').addEventListener('change',()=>{cur=$('cur').value;ls.set('exp.cur',cur);setFmt();render()});
@@ -361,7 +363,6 @@ setInterval(()=>{const k=dayKey(new Date());if(k!==today){const wasNow=view===mo
 
 // CSV export
 $('csv').addEventListener('click',async()=>{
-  if(demo){fail('Exit sample data to export your own entries.');return}
   try{
     const rows=await store.all();
     const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
@@ -371,33 +372,6 @@ $('csv').addEventListener('click',async()=>{
   }catch(e){fail('Export failed: '+(e.message||'network error'))}
 });
 
-// Sample data
-function sample(){
-  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
-  const pool=[['Coffee',120,260],['Lunch',180,450],['Groceries',600,2400],['Auto / cab',90,380],['Dinner out',700,1900],['Snacks',40,150],['Metro card top-up',200,500],['Pharmacy',150,700],['Phone recharge',299,599],['Movie tickets',350,900],['Books',300,1200],['Fuel',1000,2500],['Gift',500,2000],['Haircut',250,600],['Fruit and vegetables',150,550]];
-  const out={},now=new Date();
-  for(let d=new Date(now.getFullYear(),now.getMonth()-2,1);d<=now;d.setDate(d.getDate()+1)){
-    if(rnd()<.12)continue;
-    const k=dayKey(d),n=1+Math.floor(rnd()*4);
-    for(let j=0;j<n;j++){
-      const p=pool[Math.floor(rnd()*pool.length)],h=8+Math.floor(rnd()*13),mi=Math.floor(rnd()*60);
-      const ts=new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,mi).getTime();
-      if(k===today&&ts>Date.now())continue;
-      (out[monthOf(k)]=out[monthOf(k)]||[]).push({id:'s'+ts+j,d:k,t:pad(h)+':'+pad(mi),ts,item:p[0],amt:Math.round(p[1]+rnd()*(p[2]-p[1]))});
-    }
-  }
-  return out;
-}
-function setDemo(on){
-  if(on===demo)return;
-  demo=on;open=null;view=monthOf(today);
-  if(on){realMonths=months;realList=monthList;months=sample();monthList=Object.keys(months)}
-  else{months=realMonths;monthList=realList}
-  $('demo').setAttribute('aria-pressed',on);$('demo').textContent=on?'Hide sample data':'Show sample data';
-  $('banner').hidden=!on;render();if(!on)refresh();
-}
-$('demo').addEventListener('click',()=>setDemo(!demo));
-$('exitDemo').addEventListener('click',()=>setDemo(false));
 
 // ─── Start ────────────────────────────────────────────────────────
 async function startApp(s,label,ok){
