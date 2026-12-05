@@ -22,19 +22,19 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta 
 .num{font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.02em}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
 .top h1{font-size:22px;font-weight:800;margin:0;letter-spacing:-.01em}
-.top p{margin:0;color:var(--mut);font-size:14px}
+.top p{margin:0;color:var(--mut);font-size:14px;text-wrap:balance}
 select{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;height:44px;padding:0 14px;box-shadow:var(--sh)}
 
 .hero{background:var(--hero);color:#f4f5f7;border-radius:28px;padding:clamp(22px,3.5vw,34px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 36px;position:relative;overflow:hidden;box-shadow:0 20px 50px -20px rgba(17,19,24,.55)}
 .hero::before{content:"";position:absolute;width:420px;height:420px;right:-140px;top:-200px;background:radial-gradient(closest-side,rgba(255,91,58,.35),transparent);pointer-events:none}
 :root[data-theme=dark] .hero,.hero{border:1px solid #23262c}
 .lbl{font-size:14px;color:#9aa0ab;font-weight:500}
-.today-n{display:block;font-size:clamp(42px,7vw,72px);font-weight:800;line-height:1;margin:8px 0 10px;white-space:normal;overflow-wrap:anywhere}
+.today-n{display:block;font-size:clamp(42px,7vw,72px);font-weight:800;line-height:1;margin:8px 0 10px;white-space:nowrap;overflow:hidden}
 .pills{display:flex;flex-wrap:wrap;gap:8px}
 .pill{background:rgba(255,255,255,.08);border-radius:999px;padding:6px 12px;font-size:14px;color:#d6d9de}
 .pill b{color:#fff;font-weight:700}
 .side{display:flex;flex-direction:column;justify-content:space-between;gap:18px;position:relative}
-.mtot{font-size:clamp(26px,3.6vw,34px);font-weight:800;line-height:1.1;margin-top:4px}
+.mtot{font-size:clamp(26px,3.6vw,34px);font-weight:800;line-height:1.1;margin-top:4px;white-space:nowrap;overflow:hidden}
 .chart{display:flex;align-items:flex-end;gap:3px;height:96px}
 .chart i{flex:1;background:rgba(255,255,255,.12);border-radius:4px 4px 2px 2px;min-height:4px;transition:height .35s ease}
 .chart i.on{background:#e9ebee}.chart i.now{background:var(--acc)}.chart i.fut{background:rgba(255,255,255,.05)}
@@ -244,6 +244,10 @@ const show=id=>{for(const s of ['setup','auth','app'])$(s).hidden=s!==id};
 let cur=ls.get('exp.cur')||'INR';$('cur').value=cur;
 let fmt;const setFmt=()=>{fmt=new Intl.NumberFormat('en-IN',{style:'currency',currency:cur,maximumFractionDigits:2})};setFmt();
 const money=n=>fmt.format(Math.round(n*100)/100);
+// Big figures stay on one line: shrink the font until the amount fits its column.
+const fitNum=el=>{el.style.fontSize='';const w=el.clientWidth,t=el.scrollWidth;if(w&&t>w)el.style.fontSize=(parseFloat(getComputedStyle(el).fontSize)*w/t*0.98)+'px'};
+const fitHero=()=>{fitNum($('ttot'));fitNum($('mtot'))};
+const heroRO=new ResizeObserver(()=>fitHero());
 
 let today=dayKey(new Date()), view=monthOf(today), open=null;
 let months={};          // 'YYYY-MM' -> [{id,d,t,ts,item,amt}] (loaded months)
@@ -356,6 +360,7 @@ function render(){
   ms.sort().reverse();
   $('months').hidden=ms.length<2;
   $('months').innerHTML=ms.map(m=>`<button data-m="${esc(m)}" aria-pressed="${m===view}">${esc(m===monthOf(today)?'This month':monthShort(m))}</button>`).join('');
+  fitHero();
 }
 
 async function refresh(){
@@ -510,6 +515,8 @@ $('csv').addEventListener('click',async()=>{
 
 
 // ─── Start ────────────────────────────────────────────────────────
+heroRO.observe(document.querySelector('.hero'));
+if(document.fonts)document.fonts.ready.then(fitHero);
 async function startApp(s,label,ok){
   store=s;show('app');render();status(label,ok);await refresh();
 }
