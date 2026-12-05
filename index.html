@@ -106,6 +106,8 @@ ul .day{border-top:1px solid var(--line)}li:first-child>.day{border-top:0}
 .auth form{margin:0;border-radius:18px;box-shadow:none;background:var(--soft);grid-template-columns:minmax(0,1fr)}
 .auth .add{width:100%}
 .auth .msg{margin-top:14px;font-size:14px;color:var(--mut);min-height:1.4em}
+.auth #pasteForm{margin-top:18px}
+.auth .hint{font-size:14px;margin:0 0 4px;padding:6px 8px 0}
 .setup{max-width:640px;margin:10vh auto 0;background:var(--card);border-radius:24px;padding:28px;box-shadow:var(--sh)}
 .setup code{background:var(--soft);padding:2px 6px;border-radius:6px;font-size:14px}
 .acct{display:flex;gap:8px;align-items:center}
@@ -129,6 +131,11 @@ ul .day{border-top:1px solid var(--line)}li:first-child>.day{border-top:0}
     <button class="add" type="submit" id="authBtn">Send sign-in link</button>
   </form>
   <div class="msg" id="authMsg" role="status"></div>
+  <form id="pasteForm" hidden>
+    <p class="hint">Link won't open? Copy the address of the page it opened (or right-click the link in the email and copy it) and paste it here.</p>
+    <input id="pasteLink" placeholder="Paste the sign-in link" aria-label="Sign-in link from the email" autocomplete="off">
+    <button class="add" type="submit" id="pasteBtn">Sign in with this link</button>
+  </form>
 </section>
 
 <main class="app" id="app" hidden>
@@ -437,6 +444,20 @@ if(!SUPABASE_URL||!SUPABASE_KEY||!window.supabase){
     const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
     $('authBtn').disabled=false;
     $('authMsg').textContent=error?('Could not send: '+error.message):'Check your inbox for the sign-in link. Open it on this device.';
+    if(!error)$('pasteForm').hidden=false;
+  });
+  // The default Supabase email links to <project>.supabase.co/auth/v1/verify?token=…&type=…,
+  // which some networks block. Accept that link here and verify it through /supabase instead.
+  $('pasteForm').addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    let u;try{u=new URL($('pasteLink').value.trim())}catch(e){$('authMsg').textContent='That doesn\'t look like a link. Copy the whole address.';return}
+    const tok=u.searchParams.get('token')||u.searchParams.get('token_hash');
+    if(!tok){$('authMsg').textContent='That link has no sign-in code in it. Copy the link from the email itself.';return}
+    $('pasteBtn').disabled=true;$('authMsg').textContent='Signing in…';
+    const {error}=await sb.auth.verifyOtp({token_hash:tok,type:u.searchParams.get('type')||'email'});
+    $('pasteBtn').disabled=false;
+    $('authMsg').textContent=error?('Could not sign in: '+error.message+'. Send a new link and try again.'):'';
+    if(!error){$('pasteLink').value='';$('pasteForm').hidden=true}
   });
   $('signout').addEventListener('click',()=>sb.auth.signOut());
 }

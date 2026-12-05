@@ -40,7 +40,10 @@ Then open the site, enter your email and click the link in the email.
 ## 5. Networks that block supabase.co
 Some internet providers block `*.supabase.co`, which shows up as "Could not send: Failed to fetch". To work around it, the deployed page talks to Supabase through its own address: `vercel.json` forwards `/supabase/*` to the project, and `index.html` uses `location.origin + '/supabase'` everywhere except on localhost.
 
-The sign-in email must also point at your site rather than supabase.co. In Supabase go to **Authentication → Emails** and, in both the **Magic Link** and **Confirm signup** templates, replace the link with:
+The link in the sign-in email still points at supabase.co, so on such a network it won't open. Two ways round it:
+
+- **No setup:** after sending the link, the sign-in screen shows a "Paste the sign-in link" box. Copy the link from the email (or the address of the page that failed to load), paste it there, and the page signs you in through `/supabase`.
+- **Change the email itself:** Supabase only lets you edit email templates once custom SMTP is set up (Authentication → Emails → Set up SMTP). Then, in both the **Magic Link** and **Confirm signup** templates, replace the link with:
 
 ```html
 <a href="{{ .SiteURL }}?token_hash={{ .TokenHash }}&type=email">Sign in</a>
